@@ -109,10 +109,34 @@ namespace MacBar
             return w;
         }
 
+        // Windows doesn't let a normal program call ShowWindow on, or send WM_CLOSE to, a window that runs as
+        // administrator (Task Manager, Rufus). It does let the window's own system menu commands through,
+        // which is how the taskbar does it, so those are the fallback.
+        static bool SysCommand(IntPtr h, int cmd) { return Native.PostMessage(h, Native.WM_SYSCOMMAND, new IntPtr(cmd), IntPtr.Zero); }
+
+        public static void Minimize(IntPtr h)
+        {
+            Native.ShowWindow(h, Native.SW_MINIMIZE);
+            if (!Native.IsIconic(h)) SysCommand(h, Native.SC_MINIMIZE);
+        }
+
+        public static void Close(IntPtr h)
+        {
+            if (!Native.PostMessage(h, Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero)) SysCommand(h, Native.SC_CLOSE);
+        }
+
+        static void Restore(IntPtr h)
+        {
+            Native.ShowWindow(h, Native.SW_RESTORE);
+            if (!Native.IsIconic(h) || !SysCommand(h, Native.SC_RESTORE)) return;
+            // Posted, so give the window a moment before it's asked to take focus.
+            for (int i = 0; i < 30 && Native.IsIconic(h); i++) System.Threading.Thread.Sleep(10);
+        }
+
         /// <summary>Brings a window forward the way the Windows taskbar does. Returns whether it got the foreground.</summary>
         public static bool Activate(IntPtr h)
         {
-            if (Native.IsIconic(h)) Native.ShowWindow(h, Native.SW_RESTORE);
+            if (Native.IsIconic(h)) Restore(h);
             // Like the taskbar: if the window has an active popup (a dialog it owns), that's what gets focus.
             IntPtr target = Native.GetLastActivePopup(h);
             if (target == IntPtr.Zero || !Native.IsWindowVisible(target)) target = h;
@@ -124,7 +148,8 @@ namespace MacBar
                 Native.SetForegroundWindow(target);
                 Native.keybd_event(0x12, 0, 2, UIntPtr.Zero);
             }
-            if (!IsForeground(h, target)) Native.SwitchToThisWindow(target, true);
+            // A window can have the foreground and still be minimized.
+            if (!IsForeground(h, target) || Native.IsIconic(h)) Native.SwitchToThisWindow(target, true);
             return IsForeground(h, target);
         }
 
@@ -183,8 +208,29 @@ namespace MacBar
                     Process.Start("explorer.exe", target);
                 else
                     Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+                if (target.StartsWith("ms-settings:", StringComparison.OrdinalIgnoreCase)) BringSettingsForward();
             }
             catch (Exception ex) { MessageBox.Show("Couldn't open " + target + "\n\n" + ex.Message, "MacBar"); }
+        }
+
+        static System.Windows.Threading.DispatcherTimer settingsTimer;
+
+        /// <summary>
+        /// Windows Settings is often still running in the background. Opening a page then brings its window
+        /// back behind the other windows, without focus, so it looks like nothing happened. Wait for it and raise it.
+        /// </summary>
+        static void BringSettingsForward()
+        {
+            if (settingsTimer != null) settingsTimer.Stop();
+            var t = settingsTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+            DateTime start = DateTime.UtcNow;
+            t.Tick += delegate
+            {
+                if ((DateTime.UtcNow - start).TotalSeconds > 5) { t.Stop(); return; }
+                var w = WindowTracker.GetAppWindows().Find(x => x.Aumid != null && x.Aumid.StartsWith("windows.immersivecontrolpanel_", StringComparison.OrdinalIgnoreCase));
+                if (w != null && WindowTracker.Activate(w.Hwnd)) t.Stop();
+            };
+            t.Start();
         }
 
         public enum PowerAction { ShutDown, Restart, LogOut }

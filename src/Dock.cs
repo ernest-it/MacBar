@@ -543,7 +543,7 @@ namespace MacBar
             int idx = item.Windows.FindIndex(w => w.Hwnd == fg);
             if (idx >= 0 && !Native.IsIconic(fg))
             {
-                if (item.Windows.Count == 1) Native.ShowWindow(fg, Native.SW_MINIMIZE);
+                if (item.Windows.Count == 1) WindowTracker.Minimize(fg);
                 else WindowTracker.Activate(item.Windows[item.Windows.Count - 1].Hwnd); // cycle to the back-most window
             }
             else WindowTracker.Activate(item.Windows[0].Hwnd); // front-most window of the app
@@ -600,7 +600,7 @@ namespace MacBar
                 m.Items.Add(new Separator());
                 m.Items.Add(Mi(item.Windows.Count > 1 ? "Quit (close all windows)" : "Quit", delegate
                 {
-                    foreach (var w in item.Windows) Native.PostMessage(w.Hwnd, Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                    foreach (var w in item.Windows) WindowTracker.Close(w.Hwnd);
                 }));
             }
             m.IsOpen = true;

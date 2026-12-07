@@ -85,7 +85,8 @@ namespace MacBar
         public const uint WS_POPUP = 0x80000000;
         public const uint GW_OWNER = 4;
         public const int SW_HIDE = 0, SW_SHOWNA = 8, SW_RESTORE = 9, SW_MINIMIZE = 6, SW_SHOW = 5;
-        public const int WM_CLOSE = 0x10, WM_COPYDATA = 0x4A, WM_GETICON = 0x7F, WM_DISPLAYCHANGE = 0x7E, WM_CONTEXTMENU = 0x7B;
+        public const int WM_CLOSE = 0x10, WM_COPYDATA = 0x4A, WM_GETICON = 0x7F, WM_DISPLAYCHANGE = 0x7E, WM_CONTEXTMENU = 0x7B, WM_SYSCOMMAND = 0x112;
+        public const int SC_MINIMIZE = 0xF020, SC_CLOSE = 0xF060, SC_RESTORE = 0xF120;
         public const int WM_MOUSEMOVE = 0x200, WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_LBUTTONDBLCLK = 0x203, WM_RBUTTONDOWN = 0x204, WM_RBUTTONUP = 0x205;
         public const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10;
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
@@ -262,6 +263,14 @@ namespace MacBar
                 finally { Marshal.ReleaseComObject(ps); }
             }
             catch { return null; }
+        }
+
+        public static string ReadGuid(IPropertyStore ps, PROPERTYKEY key)
+        {
+            PROPVARIANT v;
+            if (ps.GetValue(ref key, out v) != 0) return null;
+            try { return v.vt == 72 /* VT_CLSID */ && v.p != IntPtr.Zero ? Marshal.PtrToStructure(v.p, typeof(Guid)).ToString() : null; }
+            finally { PropVariantClear(ref v); }
         }
 
         public static string ReadString(IPropertyStore ps, PROPERTYKEY key)

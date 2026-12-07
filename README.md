@@ -60,6 +60,7 @@ On Ubuntu? See [MacBar for Ubuntu](ubuntu/) (a GNOME Shell extension). Download 
   Control Center already cover them); hide any other tray icon under Settings → Menu bar
 - **Wi‑Fi** panel: on/off switch, current network, known and other networks, connect/disconnect
 - **Sound** panel: volume slider, mute, output device switcher, microphone switcher with a mic on/off switch; scroll over the icon to change volume
+  - Paired Bluetooth headphones and speakers that aren't connected are listed too: click one to connect it and play through it
 - **Control Center** (sliders icon next to the clock): Wi‑Fi, Bluetooth and Airplane Mode toggles,
   Do Not Disturb and Screen Mirroring tiles, display brightness (laptops and DDC/CI monitors),
   volume, and Now Playing

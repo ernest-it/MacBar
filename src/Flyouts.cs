@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -199,14 +200,54 @@ namespace MacBar
             };
             buildOutputs();
             buildInputs();
+            var bluetooth = new StackPanel();
+            var btStatus = new Dictionary<string, string>(); // device key -> "Connecting…" or why it didn't
+            Action buildBluetooth = null;
+            buildBluetooth = async delegate
+            {
+                var off = (await Task.Run(() => BluetoothAudio.List())).FindAll(d => !d.Connected);
+                bluetooth.Children.Clear();
+                if (off.Count == 0) return;
+                var head = Text("Bluetooth · Not Connected", 11, FontWeights.SemiBold, 0.55);
+                head.Margin = new Thickness(0, 8, 0, 2);
+                bluetooth.Children.Add(head);
+                foreach (var d in off)
+                {
+                    var dev = d;
+                    string status;
+                    btStatus.TryGetValue(dev.Key, out status);
+                    var btRow = DeviceRow(dev.Name, status, false, Glyphs.Speaker(0, false, null, 14), async delegate
+                    {
+                        if (btStatus.TryGetValue(dev.Key, out status) && status == Connecting) return;
+                        btStatus[dev.Key] = Connecting;
+                        buildBluetooth();
+                        string id = await Task.Run(() => BluetoothAudio.Connect(dev));
+                        if (id == null) btStatus[dev.Key] = "Couldn't connect. Is it on and nearby?";
+                        else
+                        {
+                            btStatus.Remove(dev.Key);
+                            audio.SetDefault(id);
+                            slider.Value = audio.Volume;
+                            refresh(); onChange(); buildOutputs(); buildInputs();
+                        }
+                        buildBluetooth();
+                    });
+                    ToolTipService.SetToolTip(btRow, "Connect and play sound through " + dev.Name);
+                    bluetooth.Children.Add(btRow);
+                }
+            };
+            buildBluetooth();
             Body.Children.Add(Separator());
             Body.Children.Add(outputs);
+            Body.Children.Add(bluetooth);
             Body.Children.Add(Separator());
             Body.Children.Add(inputs);
             Body.Children.Add(Separator());
             Body.Children.Add(Link("Sound Settings…", delegate { ShellUtil.Open("ms-settings:sound"); }));
             Body.Children.Add(Link("Volume Mixer…", delegate { ShellUtil.Open("ms-settings:apps-volume"); }));
         }
+
+        const string Connecting = "Connecting…";
 
         /// <summary>A titled device list (header with an optional control on the right, one row per device).</summary>
         void DeviceList(StackPanel into, string title, System.Collections.Generic.List<AudioOutput> list, FrameworkElement headerRight,
@@ -223,25 +264,29 @@ namespace MacBar
             foreach (var o in list)
             {
                 var dev = o;
-                var r = new DockPanel();
-                var glyph = icon(dev.IsDefault);
-                var badge = new Border
-                {
-                    Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Margin = new Thickness(0, 0, 10, 0),
-                    Background = dev.IsDefault ? new SolidColorBrush(Theme.Accent) : Theme.FgAlpha(0x22),
-                    Child = glyph
-                };
-                r.Children.Add(badge);
-                var name = Text(dev.Name, 13, dev.IsDefault ? FontWeights.SemiBold : FontWeights.Normal, 1);
-                name.VerticalAlignment = VerticalAlignment.Center;
-                name.TextTrimming = TextTrimming.CharacterEllipsis;
-                r.Children.Add(name);
-                var host = new Border { Child = r, CornerRadius = new CornerRadius(6), Padding = new Thickness(6, 3, 6, 3), Margin = new Thickness(-6, 1, -6, 1), Background = Brushes.Transparent, Cursor = Cursors.Hand };
-                host.MouseEnter += delegate { host.Background = Theme.Hover; };
-                host.MouseLeave += delegate { host.Background = Brushes.Transparent; };
-                host.MouseLeftButtonUp += delegate { if (!dev.IsDefault) pick(dev); };
-                into.Children.Add(host);
+                into.Children.Add(DeviceRow(dev.Name, null, dev.IsDefault, icon(dev.IsDefault), delegate { if (!dev.IsDefault) pick(dev); }));
             }
+        }
+
+        /// <param name="status">Small second line, or null.</param>
+        Border DeviceRow(string label, string status, bool selected, FrameworkElement glyph, Action click)
+        {
+            var r = new DockPanel();
+            r.Children.Add(new Border
+            {
+                Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Margin = new Thickness(0, 0, 10, 0),
+                Background = selected ? new SolidColorBrush(Theme.Accent) : Theme.FgAlpha(0x22),
+                Child = glyph
+            });
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(Text(label, 13, selected ? FontWeights.SemiBold : FontWeights.Normal, 1));
+            if (status != null) text.Children.Add(Text(status, 11, FontWeights.Normal, 0.6));
+            r.Children.Add(text);
+            var host = new Border { Child = r, CornerRadius = new CornerRadius(6), Padding = new Thickness(6, 3, 6, 3), Margin = new Thickness(-6, 1, -6, 1), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            host.MouseEnter += delegate { host.Background = Theme.Hover; };
+            host.MouseLeave += delegate { host.Background = Brushes.Transparent; };
+            host.MouseLeftButtonUp += delegate { click(); };
+            return host;
         }
     }
 

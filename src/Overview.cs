@@ -276,7 +276,7 @@ namespace MacBar
             {
                 if (e.ChangedButton != MouseButton.Middle) return;
                 e.Handled = true;
-                Native.PostMessage(t.Hwnd, 0x10 /* WM_CLOSE */, IntPtr.Zero, IntPtr.Zero);
+                WindowTracker.Close(t.Hwnd);
                 frame.Opacity = 0.4;
                 // Lay out again once it's gone (an app that asks "save changes?" keeps its window).
                 var later = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };

@@ -576,3 +576,22 @@ caption, so they don't trigger it.
   double-clicking a workspace in the list does the same, Esc puts the old name back. The name used to be
   saved only on LostFocus, which doesn't fire when the window closes; it's now also saved on close and
   when switching to another workspace (deferred, since saving refreshes the list).
+
+## Round 20: admin windows, Sound Settings, Bluetooth in the sound menu (Windows)
+
+- Report: Task Manager and Rufus, once minimized, didn't come back from the dock and couldn't be quit there.
+  - Cause: both run as administrator and MacBar doesn't. Windows (UIPI) refuses `ShowWindow` and `WM_CLOSE`
+    from a normal program with error 5. `SetForegroundWindow` did work, on the still minimized window, so
+    `Activate` took that for success and never reached `SwitchToThisWindow`.
+  - Fix: `WM_SYSCOMMAND` is let through, so `WindowTracker.Minimize/Close/Restore` fall back to
+    SC_MINIMIZE / SC_CLOSE / SC_RESTORE. Used by the dock and the overview.
+- Report: Sound Settings… didn't bring up the settings. When Settings is already running in the background,
+  its window can come back behind the others without focus. `ShellUtil.Open` now waits up to 5 s for the
+  Settings window (by AUMID) and activates it, for every `ms-settings:` link.
+- Request: connect known Bluetooth devices from the sound menu. `BluetoothAudio` lists paired audio devices
+  (endpoints Windows keeps as "unplugged", grouped by container id) and connects one with
+  KSPROPERTY_ONESHOT_RECONNECT on its driver filter, waits for the output and makes it the default.
+  With Bluetooth off, Windows may not list them.
+- Test: MacBar's own code from a small test program at normal rights. Task Manager and msconfig minimized
+  and came back, msconfig closed; Settings came to the front on the Sound page; both paired headsets were
+  listed and their drivers report support for the connect request. Not tested: Rufus, and an actual connect.
