@@ -77,12 +77,13 @@ namespace MacBar
             timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
             timer.Tick += delegate
             {
-                // If Explorer's window got ahead of ours, reclaim the spot and ask apps to re-add.
+                // If Explorer's window got ahead of ours (it does on every display change), reclaim the spot.
+                // Don't ask apps to re-add here: each "TaskbarCreated" broadcast makes every app register its
+                // icon with Explorer again, and Explorer leaks GDI objects each time. With monitors that drop and
+                // reconnect all day that filled Explorer's 10,000-object limit in a few hours (white blocks,
+                // "System call failed"). An icon added while Explorer was in front shows up on its next update.
                 if (Native.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null) != Hwnd)
-                {
                     BringToTop();
-                    AskAppsToReAdd();
-                }
                 int removed = Icons.RemoveAll(i => !Native.IsWindow(i.HWnd));
                 if (removed > 0) RaiseChanged();
             };
@@ -104,6 +105,7 @@ namespace MacBar
 
         public void AskAppsToReAdd()
         {
+            App.Trace("tray: asking apps to re-add icons");
             Native.SendNotifyMessage(Native.HWND_BROADCAST, TaskbarCreated, IntPtr.Zero, IntPtr.Zero);
         }
 

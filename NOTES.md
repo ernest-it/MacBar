@@ -595,3 +595,25 @@ caption, so they don't trigger it.
 - Test: MacBar's own code from a small test program at normal rights. Task Manager and msconfig minimized
   and came back, msconfig closed; Settings came to the front on the Sound page; both paired headsets were
   listed and their drivers report support for the connect request. Not tested: Rufus, and an actual connect.
+
+## Round 21: Explorer ran out of GDI objects (white blocks, "System call failed") (Windows, 1.4.7, 2026-12-25)
+
+- Report: File Explorer glitching, white blocks all over the desktop, "System call failed" when opening
+  Explorer, PC slow. Twice in a week; an Explorer restart cleared it each time.
+- Found: explorer.exe at exactly 10,000 GDI objects (the per-process cap), 9.9 GB of memory, 255,000 leaked
+  section handles and 280 `Shell_SecondaryTrayWnd` windows instead of 2. After a restart it was back at
+  10,000 in 2.5 hours.
+- Trigger: the side monitors drop and reconnect many times an hour (60 s screen-off timeout). On every
+  display change Explorer puts its own `Shell_TrayWnd` back in front of our stand-in tray window. The 3 s
+  timer in `TrayHost` then reclaimed the spot *and* broadcast `TaskbarCreated`, so every app registered
+  its tray icon with Explorer again, and Explorer leaks GDI objects on each of those rounds.
+- Measured with `DisplaySwitch /internal` then `/extend`, four rounds each, GDI objects gained in Explorer:
+  MacBar closed 0; before the fix 45; tray capture off 0; only the re-add broadcast off 0; taskbar hiding off made no
+  clear difference.
+- Fix: the timer only reclaims the front spot now. `TaskbarCreated` is still broadcast at startup and
+  when Explorer restarts (the watchdog in App.cs). An icon an app adds while Explorer's window is in front
+  is picked up at its next update (`HandleNotify` creates the entry on NIM_MODIFY too).
+- Test: same four rounds with the fix: +3 GDI objects, twice. debug.log shows the re-add request only at
+  startup.
+- Unrelated but seen: Smart App Control (enforcing) blocked the unsigned MacBar.exe when it was started
+  again during the test; the owner turned Smart App Control off.
