@@ -64,12 +64,9 @@ namespace MacBar
             var head = new DockPanel { Margin = new Thickness(26, 18, 24, 2) };
             var presets = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
             DockPanel.SetDock(presets, Dock.Right);
-            presets.Children.Add(Preset("2 columns", delegate { return Zones.Columns(2); }));
-            presets.Children.Add(Preset("3 columns", delegate { return Zones.Columns(3); }));
-            presets.Children.Add(Preset("2 rows", delegate { return Zones.Rows(2); }));
-            presets.Children.Add(Preset("3 rows", delegate { return Zones.Rows(3); }));
-            presets.Children.Add(Preset("2 × 2", delegate { return Zones.Grid(2, 2); }));
-            presets.Children.Add(Preset("3 × 2", delegate { return Zones.Grid(3, 2); }));
+            // Any even grid: set the number of columns and rows, the layout follows at once.
+            presets.Children.Add(Stepper("Columns", colsText, delegate (int d) { SetGrid(cols + d, rows); }));
+            presets.Children.Add(Stepper("Rows", rowsText, delegate (int d) { SetGrid(cols, rows + d); }));
             presets.Children.Add(Preset("Wide middle", delegate { return Zones.Priority(); }));
             presets.Children.Add(Preset("One zone", delegate { return new ZNode(); }));
             head.Children.Add(presets);
@@ -108,6 +105,7 @@ namespace MacBar
             sel = m;
             cur = m != null ? Zones.For(m) : null;
             title.Text = m == null ? "" : m.W + " × " + m.H + (m.Primary ? "  ·  main display" : "");
+            SyncCounts();
             DrawMap(); Draw();
         }
 
@@ -125,7 +123,68 @@ namespace MacBar
             return b;
         }
 
-        void Commit() { Zones.Save(); Draw(); }
+        void Commit() { Zones.Save(); SyncCounts(); Draw(); }
+
+        // ---------------------------------------------------------------- columns and rows
+
+        const int MaxCols = 8, MaxRows = 6;
+        int cols = 1, rows = 1;
+        readonly TextBlock colsText = new TextBlock(), rowsText = new TextBlock();
+
+        void SetGrid(int c, int r)
+        {
+            if (cur == null) return;
+            c = Math.Max(1, Math.Min(MaxCols, c)); r = Math.Max(1, Math.Min(MaxRows, r));
+            if (c == cols && r == rows && IsEvenGrid()) return;
+            cur.Root = Zones.Grid(c, r);
+            Commit();
+        }
+
+        /// <summary>Shows how many columns and rows the current layout has (counted from where its zones start).</summary>
+        void SyncCounts()
+        {
+            if (cur == null) return;
+            var f = Zones.Fractions(cur.Root);
+            cols = Math.Max(1, Math.Min(MaxCols, f.Select(z => Math.Round(z.X, 3)).Distinct().Count()));
+            rows = Math.Max(1, Math.Min(MaxRows, f.Select(z => Math.Round(z.Y, 3)).Distinct().Count()));
+            colsText.Text = cols.ToString(); rowsText.Text = rows.ToString();
+        }
+
+        /// <summary>True when the layout is exactly the even grid the two numbers describe (not a hand-shaped one).</summary>
+        bool IsEvenGrid()
+        {
+            var f = Zones.Fractions(cur.Root);
+            if (f.Count != cols * rows) return false;
+            return f.All(z => Math.Abs(z.Width - 1.0 / cols) < 0.002 && Math.Abs(z.Height - 1.0 / rows) < 0.002);
+        }
+
+        /// <summary>A label with a number between a minus and a plus button.</summary>
+        FrameworkElement Stepper(string label, TextBlock value, Action<int> step)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 0, 6) };
+            row.Children.Add(new TextBlock { Text = label, Foreground = Sub, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+            var box = new StackPanel { Orientation = Orientation.Horizontal };
+            box.Children.Add(StepButton("−", delegate { step(-1); }));
+            value.Width = 26; value.TextAlignment = TextAlignment.Center; value.FontWeight = FontWeights.SemiBold; value.VerticalAlignment = VerticalAlignment.Center;
+            box.Children.Add(value);
+            box.Children.Add(StepButton("+", delegate { step(1); }));
+            row.Children.Add(new Border { Child = box, CornerRadius = new CornerRadius(8), Background = Theme.FgAlpha(0x12), Padding = new Thickness(2) });
+            return row;
+        }
+
+        Border StepButton(string glyph, Action click)
+        {
+            Brush hover = Theme.FgAlpha(0x22);
+            var b = new Border
+            {
+                Child = new TextBlock { Text = glyph, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Theme.Fg, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -2, 0, 0) },
+                Width = 26, Height = 24, CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Cursor = Cursors.Hand,
+            };
+            b.MouseEnter += delegate { b.Background = hover; };
+            b.MouseLeave += delegate { b.Background = Brushes.Transparent; };
+            b.MouseLeftButtonUp += delegate (object o, MouseButtonEventArgs e) { e.Handled = true; click(); };
+            return b;
+        }
 
         // ---------------------------------------------------------------- monitor picker
 

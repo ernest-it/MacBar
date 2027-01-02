@@ -663,3 +663,12 @@ caption, so they don't trigger it.
   - Confirmed by the owner afterwards: dragging is snappy, no lag.
 - PowerToys FancyZones can stay on while its own drag needs Shift: with "always snap", Shift makes MacBar
   stand aside, so the two don't both act on one drag.
+## Round 23: zone editor, columns and rows (Windows, 1.5.1, 2027-01-01)
+
+- Asked for: set the rows and columns directly instead of one button per grid size.
+- The six fixed grid presets (2/3 columns, 2/3 rows, 2 x 2, 3 x 2) are replaced by two steppers, Columns
+  (1 to 8) and Rows (1 to 6). Each click rebuilds the monitor as an even grid with `Zones.Grid`.
+- The numbers are read back from the layout (distinct zone left edges and top edges), so they also show
+  the size of a hand-shaped layout; stepping from one replaces it with an even grid.
+- "Wide middle" and "One zone" stay as presets. Splitting, dragging lines and removing are unchanged.
+- Builds and starts; the steppers have not been looked at on screen yet.

@@ -55,7 +55,7 @@ On Ubuntu? See [MacBar for Ubuntu](ubuntu/) (a GNOME Shell extension). Download 
 - Split each monitor into zones; a window you drag lands in the zone under the mouse
   (hold Shift to drop it freely, or set it to snap only while Shift is held)
 - Win + arrow keys move the focused window from zone to zone, across monitors
-- Editor with presets (columns, rows, grids, wide middle): click a zone to split it, drag the line
+- Editor: set the number of columns and rows, or start from a preset; click a zone to split it, drag the line
   between two zones to resize them, right-click a zone to remove it
 - One gap setting for the space between windows and around the screen edge
 
