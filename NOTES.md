@@ -617,3 +617,49 @@ caption, so they don't trigger it.
   startup.
 - Unrelated but seen: Smart App Control (enforcing) blocked the unsigned MacBar.exe when it was started
   again during the test; the owner turned Smart App Control off.
+
+## Round 22: Zones, MacBar's own FancyZones (Windows, 1.5.0, 2027-01-01)
+
+- Asked for: windows that snap like a tiling desktop, with zones preset per monitor.
+- `src/Zones.cs` is the engine, `src/ZonesWindow.cs` the editor. Open it from System menu → Zones or
+  Settings → General → Zones. Layouts are saved in `%APPDATA%\MacBar\zones.json`.
+- **Layout model:** a tree per monitor. A leaf is a zone; any other node splits its area in two, side by
+  side (`cols`) or stacked (`rows`), with `Ratio` going to the first half. Three equal columns are a 1/3
+  split followed by a 1/2 split. Monitors are matched by position and size, then by name and size.
+  A monitor with no saved layout gets a default: 3 × 2 on an ultrawide, 2 columns on other landscape
+  screens, 3 rows on a portrait one.
+- **Dragging:** `SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART..END)`. At the start a `WM_NCHITTEST` at the
+  mouse tells a move from a resize (edge and corner codes 10 to 17 are ignored). A 16 ms timer then shows
+  a click-through overlay of the zones on the monitor under the mouse and lights the nearest one. On drop
+  the window is placed with the invisible-border delta, the same way Workspaces does it, after Windows
+  finishes its own drop.
+  - Only windows with a sizing frame are snapped, so fixed-size dialogs keep their size.
+  - The size a window had before its first snap is remembered and given back when it is dropped outside
+    the zones.
+  - Setting: always snap (Shift skips one drag) or snap only with Shift.
+- **Keyboard:** Win + arrow moves the focused window to the next zone in that direction, across monitors;
+  a window not in a zone goes into the one it covers most. Handled in the `WinKey` hook, which swallows
+  the arrow and sends the dummy key so releasing Win doesn't open Start. Win+Shift+arrow and
+  Win+Ctrl+arrow are left to Windows. Can be turned off.
+- **Gap:** one setting, 0 to 32 px, applied between zones and around the screen edge.
+- **Editor:** monitors drawn to scale as a picker; presets (2/3 columns, 2/3 rows, 2 × 2, 3 × 2, wide
+  middle, one zone); click a zone to split it across its longer side (Shift: the other way), drag a
+  dividing line to resize (settles on 1/4, 1/3, 1/2, 2/3, 3/4), right-click to remove a zone.
+- Tested: Notepad dragged to the top-left of the main monitor landed at 8,36 1136×694, exactly the first
+  zone of 3 × 2 with an 8 px gap on the 3440×1412 work area. Not yet tested by hand: Shift to skip, the
+  size give-back, Win + arrows, the editor.
+- **First feedback: dragging stuttered badly, and one window landed behind the menu bar.**
+  - The overlay was one transparent WPF window over the whole work area (`AllowsTransparency`), which
+    WPF draws in software: about 5 million pixels re-blended on every highlight change. It is now one
+    plain Win32 layered window per zone (`WS_EX_LAYERED` + `SetLayeredWindowAttributes` alpha, a solid
+    accent brush, DWM rounded corners). Lighting a zone is one alpha change and the GPU does the blending.
+  - The monitor list is read once per drag, not every tick, and the overlay compares the cached zone
+    list by reference instead of building a key string each tick.
+  - The drop no longer waits in the dispatcher's background queue: the window is placed at once, then
+    looked at again after 120 and 240 ms and put back if Windows or the app moved it.
+  - Behind the menu bar: right after MacBar starts, Windows still reports the whole screen as the work
+    area until `EnsureWorkArea` runs. On the primary monitor the zones now always stay clear of
+    `top.ReservedPx` and `dock.ReservedPx`, whatever the reported work area is.
+  - Not yet confirmed by hand that dragging is smooth now.
+- PowerToys FancyZones can stay on while its own drag needs Shift: with "always snap", Shift makes MacBar
+  stand aside, so the two don't both act on one drag.

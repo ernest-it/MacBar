@@ -439,6 +439,14 @@ namespace MacBar
             Row(ws, "Workspaces", count == 0 ? "None saved yet" : count + (count == 1 ? " workspace" : " workspaces"),
                 Button("Edit Workspaces…", delegate { App.Instance.ShowWorkspaces(); }));
 
+            var zones = Group("Zones", "Split each monitor into zones. A window you drag lands in the zone under the mouse.");
+            Toggle(zones, "Snap windows to zones", null, s.ZonesEnabled, on => s.ZonesEnabled = on);
+            Row(zones, "When dragging a window", "Hold Shift to do the opposite for one drag",
+                DropDown(new[] { "Always snap", "Snap only with Shift" }, s.ZonesShiftOnly ? 1 : 0, i => { s.ZonesShiftOnly = i == 1; Save(); }));
+            Toggle(zones, "Win + arrow keys move the window between zones", "Replaces Windows' own left/right snapping", s.ZonesWinArrows, on => s.ZonesWinArrows = on);
+            Row(zones, "Gap between windows", null, SliderControl(0, 32, s.ZonesGap, " px", px => s.ZonesGap = px));
+            Row(zones, "Layouts", "Choose and shape the zones of each monitor", Button("Edit Zones…", delegate { App.Instance.ShowZones(); }));
+
             var about = Group("About");
             var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
             Row(about, "MacBar", "Version " + v.Major + "." + v.Minor + "." + v.Build, Button("GitHub", delegate { ShellUtil.Open("https://github.com/ernest-it/MacBar"); }));

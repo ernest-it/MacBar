@@ -21,6 +21,7 @@ namespace MacBar
         [DllImport("user32.dll")] static extern bool PostThreadMessage(uint thread, uint msg, IntPtr w, IntPtr l);
         [DllImport("kernel32.dll")] static extern IntPtr GetModuleHandle(string name);
         [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
 
         [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
         [StructLayout(LayoutKind.Sequential)] struct KBDLLHOOKSTRUCT { public uint vk, scan, flags, time; public UIntPtr extra; }
@@ -89,7 +90,22 @@ namespace MacBar
                         return new IntPtr(1);
                     }
                 }
-                else if (down && winDown) otherKey = true;
+                else if (down && winDown)
+                {
+                    otherKey = true;
+                    // Win + arrow (and nothing else held) moves the focused window between MacBar's zones instead of
+                    // Windows' own snapping. Win+Shift+arrow and Win+Ctrl+arrow stay with Windows.
+                    if (Zones.KeysOn && k.vk >= 0x25 && k.vk <= 0x28 &&
+                        GetAsyncKeyState(0x10) >= 0 && GetAsyncKeyState(0x11) >= 0 && GetAsyncKeyState(0x12) >= 0)
+                    {
+                        int dx = k.vk == 0x25 ? -1 : k.vk == 0x27 ? 1 : 0, dy = k.vk == 0x26 ? -1 : k.vk == 0x28 ? 1 : 0;
+                        // Windows never sees the arrow, so show it a dummy key: otherwise releasing Win opens Start.
+                        Native.keybd_event(VK_MASK, 0, 0, Marker);
+                        Native.keybd_event(VK_MASK, 0, KEYUP, Marker);
+                        ui.BeginInvoke(new Action(delegate { Zones.MoveFocused(dx, dy); }));
+                        return new IntPtr(1);
+                    }
+                }
             }
             return CallNextHookEx(hook, code, wParam, lParam);
         }

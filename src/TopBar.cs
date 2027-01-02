@@ -345,6 +345,7 @@ namespace MacBar
             m.Items.Add(MenuItem("Task Manager", delegate { ShellUtil.Open("taskmgr.exe"); }));
             m.Items.Add(MenuItem("MacBar Settings…", delegate { App.Instance.ShowSettings(); }));
             m.Items.Add(WorkspacesMenu());
+            m.Items.Add(MenuItem("Zones…", delegate { App.Instance.ShowZones(); }));
             m.Items.Add(new Separator());
             m.Items.Add(MenuItem("Sleep", delegate { Native.SetSuspendState(false, false, false); }));
             m.Items.Add(MenuItem("Restart…", delegate { if (Confirm("restart")) ShellUtil.Power(ShellUtil.PowerAction.Restart); }));

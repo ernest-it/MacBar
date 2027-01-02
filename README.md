@@ -51,6 +51,14 @@ On Ubuntu? See [MacBar for Ubuntu](ubuntu/) (a GNOME Shell extension). Download 
 - Optional: run a workspace at sign-in, opening missing apps or only arranging windows as they appear
 - Imports PowerToys Workspaces
 
+**Zones** (system menu → Zones)
+- Split each monitor into zones; a window you drag lands in the zone under the mouse
+  (hold Shift to drop it freely, or set it to snap only while Shift is held)
+- Win + arrow keys move the focused window from zone to zone, across monitors
+- Editor with presets (columns, rows, grids, wide middle): click a zone to split it, drag the line
+  between two zones to resize them, right-click a zone to remove it
+- One gap setting for the space between windows and around the screen edge
+
 **Menu bar (top)**
 - Left: system menu (About, Settings, Task Manager, Sleep, Restart, Shut Down, Lock, Log Out)
   and the active app's name in bold

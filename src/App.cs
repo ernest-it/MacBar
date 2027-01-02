@@ -9,8 +9,8 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyTitle("MacBar")]
 [assembly: System.Reflection.AssemblyProduct("MacBar")]
 [assembly: System.Reflection.AssemblyDescription("macOS-style menu bar and dock for Windows")]
-[assembly: System.Reflection.AssemblyVersion("1.4.7.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.4.7.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.5.0.0")]
 
 namespace MacBar
 {
@@ -84,6 +84,9 @@ namespace MacBar
             Workspaces.RunAtSignIn(Dispatcher);
             // A lone Windows key press opens the window overview instead of the Windows Start menu; a double tap, the app page.
             WinKey.Start(Dispatcher, delegate { if (!cleanedUp) OnWinKey(); });
+            // Window zones: dragged windows snap into preset zones, Win + arrows move between them.
+            Zones.Load();
+            Zones.Start(Dispatcher);
 
             // Warm up the app page's list and icons in the background so it opens instantly.
             var warm = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
@@ -218,6 +221,7 @@ namespace MacBar
             dock.RebuildPinned();
             dock.Reposition();
             EnsureWorkArea();
+            Zones.SettingsChanged();
         }
 
         public void OnFullscreen(bool fullscreen)
@@ -297,6 +301,9 @@ namespace MacBar
         }
 
         public Window MainBar { get { return top; } }
+        /// <summary>Pixels the menu bar and the dock keep free on the primary screen (for zones).</summary>
+        public int TopReservedPx { get { return top != null ? top.ReservedPx : 0; } }
+        public int DockReservedPx { get { return dock != null ? dock.ReservedPx : 0; } }
         public TrayHost Tray { get { return tray; } }
 
         LaunchpadWindow launchpad;
@@ -388,6 +395,19 @@ namespace MacBar
             workspacesWindow.Activate();
         }
 
+        ZonesWindow zonesWindow;
+
+        public void ShowZones()
+        {
+            if (zonesWindow == null)
+            {
+                zonesWindow = new ZonesWindow();
+                zonesWindow.Closed += delegate { zonesWindow = null; };
+                zonesWindow.Show();
+            }
+            zonesWindow.Activate();
+        }
+
         public void Quit()
         {
             Cleanup();
@@ -399,6 +419,7 @@ namespace MacBar
             if (cleanedUp) return;
             cleanedUp = true;
             try { WinKey.Stop(); } catch { }
+            try { Zones.Stop(); } catch { }
             // Give the screen back before the Windows taskbar returns and reserves its own strip.
             try
             {

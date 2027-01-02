@@ -37,6 +37,10 @@ namespace MacBar
         public List<string> HiddenTrayIcons { get; set; } // TrayIcon.Key values the user chose to hide
         public bool ShowLighting { get; set; }      // OpenRGB profiles menu (shown only while OpenRGB's SDK server runs)
         public string OpenRgbProfile { get; set; }  // last profile loaded from MacBar
+        public bool ZonesEnabled { get; set; }      // dragged windows land in the zone under the mouse
+        public bool ZonesShiftOnly { get; set; }    // only while Shift is held (otherwise always, and Shift skips it)
+        public bool ZonesWinArrows { get; set; }    // Win + arrow keys move the focused window between zones
+        public int ZonesGap { get; set; }           // pixels between zones and around the screen edge
         // Remembers the taskbar's auto-hide state so it can be restored even after a crash.
         public bool TaskbarHidden { get; set; }
         public int SavedTaskbarState { get; set; }
@@ -46,6 +50,7 @@ namespace MacBar
             Theme = "Auto"; Opacity = 20; Blur = 1; IconSize = 44; DockMagnify = 140; DockAutoHide = 0;
             MenuBarReservesSpace = true; DockReservesSpace = true;
             ShowTrayIcons = true; ShowBatteryPercent = true; ShowLighting = true; OpenRgbProfile = "";
+            ZonesEnabled = true; ZonesWinArrows = true; ZonesGap = 8;
             Fahrenheit = true; WeatherLocation = ""; Pinned = new List<PinnedApp>(); HiddenTrayIcons = new List<string>();
         }
 
@@ -69,6 +74,7 @@ namespace MacBar
                         s.DockAutoHide = Math.Max(0, Math.Min(2, s.DockAutoHide));
                         if (s.DockMagnify == 0) s.DockMagnify = 140; // settings saved before magnification existed
                         s.DockMagnify = Math.Max(100, Math.Min(200, s.DockMagnify));
+                        s.ZonesGap = Math.Max(0, Math.Min(48, s.ZonesGap));
                         if (s.SettingsVersion < 2)
                         {
                             // v2: slightly smaller default icons, dock auto-hides by default.
