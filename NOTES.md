@@ -660,6 +660,6 @@ caption, so they don't trigger it.
   - Behind the menu bar: right after MacBar starts, Windows still reports the whole screen as the work
     area until `EnsureWorkArea` runs. On the primary monitor the zones now always stay clear of
     `top.ReservedPx` and `dock.ReservedPx`, whatever the reported work area is.
-  - Not yet confirmed by hand that dragging is smooth now.
+  - Confirmed by the owner afterwards: dragging is snappy, no lag.
 - PowerToys FancyZones can stay on while its own drag needs Shift: with "always snap", Shift makes MacBar
   stand aside, so the two don't both act on one drag.
